@@ -1,0 +1,82 @@
+name: Practice7 build
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: 
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout репозитория"
+        uses: actions/checkout@v7
+        with:
+          distribution: temurin
+          java-version: '25'
+      
+      - name: "Установка JAVA JDK"
+        uses: actions/setup-java@v6
+
+      - name: "Декодирование Keystore"
+        run: echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > release-key.jks
+
+      - name: "Сборка подписанного Release APK"
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/release-key.jks
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: "Удаление Keystore после сборки"
+        if: always()
+        run: rm -f release-key.jks
+
+      - name: "Выгрузка APK в артефакты"
+        uses: actions/upload-artifact@v7
+        with:
+          name: Release-apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: "Проверка тега"
+        run: echo "Релиз для тега ${{ github.ref_name }}"
+
+      - name: "Скачивание APK из артефактов"
+        uses: actions/download-artifact@v8
+        with:
+          name: release-apk
+          path: ./apk-files
+
+      - name: "Переименование APK"
+        run: mv ./apk-files/app-release.apk "./apk-files/Practice-7-${{ github.ref_name }}.apk"
+      
+      - name: "Публикация в Github Release"
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ./apk-files/*.apk
+          generate_release_notes: true
+
+      
+
+    
+      
+
+      
