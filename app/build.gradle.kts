@@ -1,6 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) load(file.reader(Charsets.UTF_8))
+}
+
+fun getSecret(key: String): String? {
+    val envVal = System.getenv(key)?.trim()
+    if (!envVal.isNullOrEmpty()) return envVal
+
+    return localProperties.entries
+        .firstOrNull { it.key.toString().trim().removePrefix("\uFEFF") == key }
+        ?.value?.toString()?.trim()
 }
 
 android {
@@ -21,12 +37,12 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("KEYSTORE_PATH")
+            val keystorePath = getSecret("KEYSTORE_PATH")
             if (!keystorePath.isNullOrEmpty()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("KEY_STORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storeFile = rootProject.file(keystorePath)
+                storePassword = getSecret("KEY_STORE_PASSWORD")
+                keyAlias = getSecret("KEY_ALIAS")
+                keyPassword = getSecret("KEY_PASSWORD")
             }
         }
     }
