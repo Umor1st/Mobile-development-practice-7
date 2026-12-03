@@ -21,6 +21,9 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
             optimization {
                 enable = false
             }
